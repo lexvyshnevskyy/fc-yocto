@@ -1,0 +1,113 @@
+# FlightController Yocto image (Raspberry Pi 5)
+
+Yocto **Scarthgap** image with **ROS 2 Jazzy** for a Raspberry Pi 5. The image contains:
+
+- `fc_status_node`, `fc_flight_controller`, `fc_course_hold`, `fc_camera_ai`, `fc_mission_planner`
+- mission files under `/opt/fc/missions`
+- `mavlink-routerd` on `/dev/ttyACM0` at 921600 baud
+- systemd services for the router, the status node (UDP 14551), and the command node (UDP 14552)
+
+Course hold, visual guidance, and the mission planner are installed and left stopped. Enable them with `systemctl` after boot.
+
+The ROS packages are compiled from the checkouts in `packages/`. Update a submodule, then rebuild.
+
+## What you need
+
+- A Linux machine with about 100 GB free. The work tree defaults to `~/yocto/fc-rpi5` so it stays out of Dropbox.
+- The FlightController submodules checked out.
+
+Host packages on Debian or Ubuntu:
+
+```bash
+sudo apt install gawk wget git diffstat unzip texinfo gcc build-essential \
+  chrpath socat cpio python3 python3-pip python3-pexpect xz-utils debianutils \
+  iputils-ping python3-git python3-jinja2 python3-subunit zstd liblz4-tool \
+  file locales libacl1 python3-venv
+```
+
+## Build
+
+From the repository root, with submodules present:
+
+```bash
+git submodule update --init --recursive
+./fc-yocto/build.sh
+```
+
+`build.sh` creates `fc-yocto/.venv`, installs kas, writes `fc-yocto/.kas-local.yml`, and runs bitbake. Other entry points:
+
+```bash
+./fc-yocto/build.sh checkout   # clone layers only
+./fc-yocto/build.sh shell      # bitbake shell
+./fc-yocto/build.sh dump       # print the resolved kas config
+```
+
+Put the work tree somewhere else with `KAS_WORK_DIR=/data/fc-yocto ./fc-yocto/build.sh`.
+
+The flashable image is:
+
+```text
+~/yocto/fc-rpi5/build/tmp/deploy/images/raspberrypi5/fc-image-jazzy-raspberrypi5.rootfs.wic.bz2
+```
+
+## Flash
+
+Replace `sdX` with the SD card. Unmount it first.
+
+```bash
+bzcat ~/yocto/fc-rpi5/build/tmp/deploy/images/raspberrypi5/fc-image-jazzy-raspberrypi5.rootfs.wic.bz2 \
+  | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
+```
+
+Boot the Pi 5 from that card. The hostname is `fc-rpi5`. Root has an empty password so you can log in over the serial console or SSH on the first boot. Set a password before the board leaves the bench:
+
+```bash
+passwd
+```
+
+Ethernet (`e*`) and Wi-Fi (`wl*`) request an IPv4 address from DHCP. Wi-Fi still needs a network configured in `wpa_supplicant`.
+
+## On the board
+
+```bash
+. /opt/ros/jazzy/setup.sh
+ros2 node list
+systemctl status mavlink-router fc-status-node fc-flight-controller
+```
+
+`mavlink-routerd` is the only process that opens the flight controller:
+
+| Endpoint | Address | Role |
+|---|---|---|
+| Serial | `/dev/ttyACM0` @ 921600 | Pixhawk / ArduPilot / PX4 |
+| UDP 14550 | `127.0.0.1` | WFB-NG, when that process is added |
+| UDP 14551 | `127.0.0.1` | `fc_status_node` |
+| UDP 14552 | `127.0.0.1` | `fc_flight_controller` |
+| TCP 5760 | router default | GCS over TCP |
+
+Edit `/etc/mavlink-router/main.conf` if the serial device or baud rate differs, then `systemctl restart mavlink-router`.
+
+Motor-test commands are blocked (`allow_motor_test:=false`). Enable them only with the propellers removed.
+
+Optional nodes:
+
+```bash
+systemctl enable --now fc-course-hold
+systemctl enable --now fc-visual-guidance
+systemctl enable --now fc-mission-planner
+```
+
+The mission planner waits for a `start` command. Example plans are in `/opt/fc/missions/examples/`.
+
+`fc_camera_ai` on this image is the guidance node. The Hailo-8 perception node is left out until OpenCV and HailoRT are added to the `fc-camera-ai` recipe. WFB-NG is not in the image; UDP port 14550 is already reserved for it.
+
+## Layout
+
+```text
+fc-yocto/
+  build.sh                 # entry point
+  kas/fc-rpi5.yml          # Scarthgap + Jazzy + raspberrypi5 + meta-fc
+  meta-fc/                 # layer: recipes, image, systemd units
+```
+
+Upstream layers are pinned by the meta-ros kas file `oeros-scarthgap-jazzy-raspberrypi5.yml` on the `build` branch. `build.sh` clones that file's repositories into the work directory.

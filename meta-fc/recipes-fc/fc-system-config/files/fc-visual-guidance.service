@@ -1,0 +1,14 @@
+[Unit]
+Description=FlightController visual guidance node
+After=network.target fc-flight-controller.service
+Wants=fc-flight-controller.service
+
+[Service]
+Type=simple
+Environment=ROS_DISTRO=jazzy
+ExecStart=/bin/sh -c '. /opt/ros/jazzy/setup.sh && exec ros2 run fc_camera_ai fc_visual_guidance_node --ros-args --params-file /opt/ros/jazzy/share/fc_camera_ai/config/fc_visual_guidance.yaml'
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,4 @@
+.venv/
+.kas-local.yml
+work/
+__pycache__/

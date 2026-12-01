@@ -1,0 +1,14 @@
+[Unit]
+Description=FlightController course-hold node
+After=network.target fc-flight-controller.service
+Wants=fc-flight-controller.service
+
+[Service]
+Type=simple
+Environment=ROS_DISTRO=jazzy
+ExecStart=/bin/sh -c '. /opt/ros/jazzy/setup.sh && exec ros2 run fc_course_hold fc_course_hold --ros-args --params-file /opt/ros/jazzy/share/fc_course_hold/config/fc_course_hold.yaml'
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

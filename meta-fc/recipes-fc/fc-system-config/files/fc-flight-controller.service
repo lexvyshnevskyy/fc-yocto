@@ -1,0 +1,15 @@
+[Unit]
+Description=FlightController command node
+After=network.target mavlink-router.service fc-status-node.service
+Wants=mavlink-router.service
+
+[Service]
+Type=simple
+Environment=ROS_DISTRO=jazzy
+# Motor-test commands stay blocked. Pass allow_motor_test:=true only with props removed.
+ExecStart=/bin/sh -c '. /opt/ros/jazzy/setup.sh && exec ros2 run fc_flight_controller fc_flight_controller --ros-args -p mavlink_input:=udp -p udp_bind_address:=0.0.0.0 -p udp_bind_port:=14552 -p allow_motor_test:=false'
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

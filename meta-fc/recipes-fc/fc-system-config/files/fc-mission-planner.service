@@ -1,0 +1,14 @@
+[Unit]
+Description=FlightController mission planner
+After=network.target fc-flight-controller.service
+Wants=fc-flight-controller.service
+
+[Service]
+Type=simple
+Environment=ROS_DISTRO=jazzy
+ExecStart=/bin/sh -c '. /opt/ros/jazzy/setup.sh && exec ros2 run fc_mission_planner fc_mission_planner --ros-args --params-file /opt/ros/jazzy/share/fc_mission_planner/config/fc_mission_planner.yaml'
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

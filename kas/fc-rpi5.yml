@@ -1,0 +1,43 @@
+# FlightController image for Raspberry Pi 5.
+#
+# Yocto Scarthgap + ROS 2 Jazzy, using the upstream meta-ros kas configuration.
+# Build with ../build.sh so KAS_WORK_DIR stays outside this repository
+# (the tree is large, and this repo lives in Dropbox).
+header:
+  version: 14
+  includes:
+    - repo: meta-ros-kas
+      file: kas/oeros-scarthgap-jazzy-raspberrypi5.yml
+
+machine: raspberrypi5
+distro: poky
+target: fc-image
+
+repos:
+  # Kas files only. The layers themselves come from the included config,
+  # which checks meta-ros out on the scarthgap branch.
+  meta-ros-kas:
+    url: https://github.com/ros/meta-ros.git
+    branch: build
+    path: layers/meta-ros-kas
+    layers:
+      meta-ros-common: disabled
+      meta-ros2: disabled
+      meta-ros2-jazzy: disabled
+
+  # Relative to KAS_WORK_DIR. build.sh overrides this with an absolute path.
+  meta-fc:
+    path: ../meta-fc
+    layers:
+      .:
+
+local_conf_header:
+  flightcontroller: |
+    INIT_MANAGER = "systemd"
+    ENABLE_UART = "1"
+    hostname = "fc-rpi5"
+    # Room for logs and mission files on top of the ROS rootfs.
+    IMAGE_ROOTFS_EXTRA_SPACE = "524288"
+    # Development image: root has an empty password (also set by meta-ros).
+    # Set a password before this board leaves the bench.
+    IMAGE_FEATURES:append = " allow-root-login allow-empty-password empty-root-password"
