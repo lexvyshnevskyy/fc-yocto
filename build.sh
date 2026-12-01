@@ -8,7 +8,9 @@
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO="$(cd "${ROOT}/.." && pwd)"
+# fc-yocto is packages/fc-yocto inside the FlightController superproject.
+# Sibling packages and missions/ live in that superproject, not in this repo.
+REPO=""
 KAS_FILE="${ROOT}/kas/fc-rpi5.yml"
 LOCAL_KAS="${ROOT}/.kas-local.yml"
 VENV="${ROOT}/.venv"
@@ -51,6 +53,20 @@ Install the Yocto host packages, then rerun:
     iputils-ping python3-git python3-jinja2 python3-subunit zstd lz4 liblz4-tool \\
     file locales libacl1 python3-venv"
   fi
+}
+
+find_flightcontroller_root() {
+  local dir="${ROOT}"
+  local i
+  for i in 0 1 2 3 4 5; do
+    if [[ -f "${dir}/missions/schema/mission.schema.json" && -f "${dir}/packages/fc-status-node/package.xml" ]]; then
+      REPO="${dir}"
+      return 0
+    fi
+    dir="$(cd "${dir}/.." && pwd)"
+  done
+  die "FlightController root not found above ${ROOT}.
+Clone this repository as packages/fc-yocto inside the FlightController superproject so the image can build the sibling packages and missions/."
 }
 
 check_submodules() {
@@ -97,6 +113,8 @@ main() {
     *) die "Unknown command '${cmd}'. Try: $(basename "$0") --help" ;;
   esac
 
+  find_flightcontroller_root
+  log "FlightController root: ${REPO}"
   check_submodules
   write_local_kas
   ensure_kas

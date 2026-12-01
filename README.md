@@ -9,7 +9,7 @@ Yocto **Scarthgap** image with **ROS 2 Jazzy** for a Raspberry Pi 5. The image c
 
 Course hold, visual guidance, and the mission planner are installed and left stopped. Enable them with `systemctl` after boot.
 
-The ROS packages are compiled from the checkouts in `packages/`. Update a submodule, then rebuild.
+This repository is `packages/fc-yocto` inside the FlightController superproject. The image compiles the sibling checkouts under `packages/` and the mission files in `missions/`. Update those, then rebuild.
 
 ## What you need
 
@@ -27,22 +27,22 @@ sudo apt install gawk wget git diffstat unzip texinfo gcc build-essential \
 
 ## Build
 
-From the repository root, with submodules present:
+From the FlightController root, with the other package checkouts present:
 
 ```bash
 git submodule update --init --recursive
-./fc-yocto/build.sh
+./packages/fc-yocto/build.sh
 ```
 
-`build.sh` creates `fc-yocto/.venv`, installs kas, writes `fc-yocto/.kas-local.yml`, and runs bitbake. Other entry points:
+`build.sh` creates `packages/fc-yocto/.venv`, installs kas, writes `packages/fc-yocto/.kas-local.yml`, and runs bitbake. Other entry points:
 
 ```bash
-./fc-yocto/build.sh checkout   # clone layers only
-./fc-yocto/build.sh shell      # bitbake shell
-./fc-yocto/build.sh dump       # print the resolved kas config
+./packages/fc-yocto/build.sh checkout   # clone layers only
+./packages/fc-yocto/build.sh shell      # bitbake shell
+./packages/fc-yocto/build.sh dump       # print the resolved kas config
 ```
 
-Put the work tree somewhere else with `KAS_WORK_DIR=/data/fc-yocto ./fc-yocto/build.sh`.
+Put the work tree somewhere else with `KAS_WORK_DIR=/data/fc-yocto ./packages/fc-yocto/build.sh`.
 
 The flashable image is:
 
@@ -104,7 +104,7 @@ The mission planner waits for a `start` command. Example plans are in `/opt/fc/m
 ## Layout
 
 ```text
-fc-yocto/
+packages/fc-yocto/         # this repository
   build.sh                 # entry point
   kas/fc-rpi5.yml          # Scarthgap + Jazzy + raspberrypi5 + meta-fc
   meta-fc/                 # layer: recipes, image, systemd units
