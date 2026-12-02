@@ -11,11 +11,19 @@ Course hold, visual guidance, and the mission planner are installed and left sto
 
 This repository is `packages/fc-yocto` inside the FlightController superproject. The image compiles the sibling checkouts under `packages/` and the mission files in `missions/`. Update those, then rebuild.
 
-## Build on Windows or macOS
+## Build
 
-Set up Ubuntu using the steps for your platform, then follow [What you need](#what-you-need) and [Build](#build) in the Ubuntu terminal.
+Native Linux is the recommended build host. Windows uses Ubuntu under WSL 2, and macOS uses an Ubuntu VM. All three use the same package installation and build commands.
 
-### Windows (WSL 2)
+### Choose a build host
+
+Keep the source checkout and Yocto work directory on a Linux filesystem, with at least 100 GB of free space. The examples use `~/FlightController` for source and `~/yocto/fc-rpi5` for build files.
+
+#### Linux (recommended)
+
+Use a native Ubuntu or Debian machine. Open a terminal and go straight to [Install build dependencies](#install-build-dependencies).
+
+#### Windows (WSL 2)
 
 Open PowerShell as Administrator and install Ubuntu 22.04:
 
@@ -25,9 +33,9 @@ wsl --install -d Ubuntu-22.04
 
 Restart Windows if prompted. Run `wsl -l -v` in PowerShell and confirm that Ubuntu 22.04 shows version `2`. Open Ubuntu from the Start menu or run `wsl -d Ubuntu-22.04`.
 
-Keep the source checkout and Yocto work directory in the WSL Linux filesystem, for example at `~/FlightController` and `~/yocto/fc-rpi5`. Allow at least 100 GB of free space on the Windows drive that holds the WSL distribution. [Microsoft WSL installation guide](https://learn.microsoft.com/en-us/windows/wsl/install)
+Use Ubuntu's home directory for the checkout and build files. Check available space on the Windows drive that holds the WSL distribution. [Microsoft WSL installation guide](https://learn.microsoft.com/en-us/windows/wsl/install)
 
-### macOS (Ubuntu VM)
+#### macOS (Ubuntu VM)
 
 Install Multipass, then create and enter an Ubuntu 22.04 VM from macOS Terminal. [Canonical Multipass installer](https://canonical.com/multipass/install)
 
@@ -36,14 +44,11 @@ multipass launch 22.04 --name yocto --cpus 4 --memory 8G --disk 150G
 multipass shell yocto
 ```
 
-Keep the checkout and build workspace on the VM's Linux disk. The guest is x86-64 on Intel and ARM64 on Apple Silicon. This project's ARM64-host build still needs validation.
+Use the VM's Linux disk for the checkout and build files. The guest is x86-64 on Intel and ARM64 on Apple Silicon. This project's ARM64-host build still needs validation.
 
-## What you need
+### Install build dependencies
 
-- A Linux machine with about 100 GB free. The work tree defaults to `~/yocto/fc-rpi5` so it stays out of Dropbox.
-- The FlightController submodules checked out.
-
-Host packages on Debian or Ubuntu:
+Run this and the remaining build commands in your Linux terminal. On Windows and macOS, use the Ubuntu terminal you just opened.
 
 ```bash
 sudo apt update
@@ -54,24 +59,35 @@ sudo apt install gawk wget git diffstat unzip texinfo gcc build-essential \
 sudo locale-gen en_US.UTF-8
 ```
 
-## Build
+### Check out the source
 
-For a fresh checkout, run:
+To get a fresh checkout with its submodules, run:
 
 ```bash
 git -c 'url.https://github.com/.insteadOf=git@github.com:' clone --recurse-submodules \
   https://github.com/lexvyshnevskyy/FlightController.git ~/FlightController
 cd ~/FlightController
+```
 
+For an existing checkout, go to the FlightController root and initialize the submodules:
+
+```bash
+git submodule update --init --recursive
+```
+
+From the FlightController root, add `fc-yocto` if it is missing:
+
+```bash
 if [ ! -f packages/fc-yocto/build.sh ]; then
   git clone https://github.com/lexvyshnevskyy/fc-yocto.git packages/fc-yocto
 fi
 ```
 
-From the FlightController root, initialize the submodules and start the image build:
+### Build the image
+
+From the FlightController root, run:
 
 ```bash
-git submodule update --init --recursive
 ./packages/fc-yocto/build.sh
 ```
 
