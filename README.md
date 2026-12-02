@@ -11,6 +11,33 @@ Course hold, visual guidance, and the mission planner are installed and left sto
 
 This repository is `packages/fc-yocto` inside the FlightController superproject. The image compiles the sibling checkouts under `packages/` and the mission files in `missions/`. Update those, then rebuild.
 
+## Build on Windows or macOS
+
+Set up Ubuntu using the steps for your platform, then follow [What you need](#what-you-need) and [Build](#build) in the Ubuntu terminal.
+
+### Windows (WSL 2)
+
+Open PowerShell as Administrator and install Ubuntu 22.04:
+
+```powershell
+wsl --install -d Ubuntu-22.04
+```
+
+Restart Windows if prompted. Run `wsl -l -v` in PowerShell and confirm that Ubuntu 22.04 shows version `2`. Open Ubuntu from the Start menu or run `wsl -d Ubuntu-22.04`.
+
+Keep the source checkout and Yocto work directory in the WSL Linux filesystem, for example at `~/FlightController` and `~/yocto/fc-rpi5`. Allow at least 100 GB of free space on the Windows drive that holds the WSL distribution. [Microsoft WSL installation guide](https://learn.microsoft.com/en-us/windows/wsl/install)
+
+### macOS (Ubuntu VM)
+
+Install Multipass, then create and enter an Ubuntu 22.04 VM from macOS Terminal. [Canonical Multipass installer](https://canonical.com/multipass/install)
+
+```bash
+multipass launch 22.04 --name yocto --cpus 4 --memory 8G --disk 150G
+multipass shell yocto
+```
+
+Keep the checkout and build workspace on the VM's Linux disk. The guest is x86-64 on Intel and ARM64 on Apple Silicon. This project's ARM64-host build still needs validation.
+
 ## What you need
 
 - A Linux machine with about 100 GB free. The work tree defaults to `~/yocto/fc-rpi5` so it stays out of Dropbox.
@@ -19,15 +46,29 @@ This repository is `packages/fc-yocto` inside the FlightController superproject.
 Host packages on Debian or Ubuntu:
 
 ```bash
+sudo apt update
 sudo apt install gawk wget git diffstat unzip texinfo gcc build-essential \
   chrpath socat cpio python3 python3-pip python3-pexpect xz-utils debianutils \
   iputils-ping python3-git python3-jinja2 python3-subunit zstd liblz4-tool \
   file locales libacl1 python3-venv
+sudo locale-gen en_US.UTF-8
 ```
 
 ## Build
 
-From the FlightController root, with the other package checkouts present:
+For a fresh checkout, run:
+
+```bash
+git -c 'url.https://github.com/.insteadOf=git@github.com:' clone --recurse-submodules \
+  https://github.com/lexvyshnevskyy/FlightController.git ~/FlightController
+cd ~/FlightController
+
+if [ ! -f packages/fc-yocto/build.sh ]; then
+  git clone https://github.com/lexvyshnevskyy/fc-yocto.git packages/fc-yocto
+fi
+```
+
+From the FlightController root, initialize the submodules and start the image build:
 
 ```bash
 git submodule update --init --recursive
@@ -40,6 +81,12 @@ git submodule update --init --recursive
 ./packages/fc-yocto/build.sh checkout   # clone layers only
 ./packages/fc-yocto/build.sh shell      # bitbake shell
 ./packages/fc-yocto/build.sh dump       # print the resolved kas config
+```
+
+To build a single recipe and its dependencies, set `KAS_TARGET`:
+
+```bash
+KAS_TARGET=fc-status-node ./packages/fc-yocto/build.sh
 ```
 
 Put the work tree somewhere else with `KAS_WORK_DIR=/data/fc-yocto ./packages/fc-yocto/build.sh`.
