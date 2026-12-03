@@ -13,7 +13,11 @@ RDEPENDS:${PN} = " \
     fc-mission-planner \
     fc-missions \
     fc-system-config \
-    mavlink \
     mavlink-router \
-    ros-core \
+    rmw-fastrtps-cpp \
+    ros-workspace \
+    ros2cli \
+    ros2node \
+    ros2run \
+    ros2launch \
 "

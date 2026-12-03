@@ -1,8 +1,9 @@
 # FlightController Yocto image (Raspberry Pi 5)
 
-Yocto **Scarthgap** image with **ROS 2 Jazzy** for a Raspberry Pi 5. The image contains:
+Yocto **Scarthgap** image with **ROS 2 Jazzy** for a Raspberry Pi 5. The headless image uses Yocto’s minimal Linux image as its base and adds:
 
 - `fc_status_node`, `fc_flight_controller`, `fc_course_hold`, `fc_camera_ai`, `fc_mission_planner`
+- OpenSSH, DHCP on Ethernet and onboard Wi-Fi, and the WFB-NG air-unit runtime
 - mission files under `/opt/fc/missions`
 - `mavlink-routerd` on `/dev/ttyACM0` at 921600 baud
 - systemd services for the router, the status node (UDP 14551), and the command node (UDP 14552)
@@ -55,7 +56,7 @@ sudo apt update
 sudo apt install gawk wget git diffstat unzip texinfo gcc build-essential \
   chrpath socat cpio python3 python3-pip python3-pexpect xz-utils debianutils \
   iputils-ping python3-git python3-jinja2 python3-subunit zstd liblz4-tool \
-  file locales libacl1 python3-venv
+  file locales libacl1 python3-venv openssl
 sudo locale-gen en_US.UTF-8
 ```
 
@@ -84,6 +85,8 @@ fi
 ```
 
 ### Build the image
+
+Keep your WFB-NG checkout next to the FlightController checkout, or set `FC_WFB_NG_SRC` to its absolute path. Each build takes a snapshot of the local WFB-NG runtime source files, including local edits.
 
 From the FlightController root, run:
 
@@ -122,13 +125,21 @@ bzcat ~/yocto/fc-rpi5/build/tmp/deploy/images/raspberrypi5/fc-image-jazzy-raspbe
   | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
 ```
 
-Boot the Pi 5 from that card. The hostname is `fc-rpi5`. Root has an empty password so you can log in over the serial console or SSH on the first boot. Set a password before the board leaves the bench:
+Boot the Pi 5 from that card. It joins `vyshni` as a Wi-Fi client using the configured passphrase and requests an IPv4 address via DHCP. Ethernet also uses DHCP. SSH is enabled for user `pi`, with the default password `raspberry`. Use `FC_PI_PASSWORD` to set a different password when building. For SSH, use the DHCP address assigned by your router.
+
+## WFB-NG air unit
+
+The onboard Wi-Fi interface is named `fcwifi0` and handles the management network. WFB-NG requires a separate compatible monitor-mode USB radio with its matching driver installed. The service auto-detects supported drivers. To select an interface explicitly, set `WFB_NICS="interface-name"` in `/etc/default/wfb-air`.
+
+Provision the air-side member of your ground/air key pair as `/etc/drone.key`, then start the service:
 
 ```bash
-passwd
+sudo install -m 0600 drone.key /etc/drone.key
+sudo systemctl start wfb-air
+sudo journalctl -u wfb-air -b
 ```
 
-Ethernet (`e*`) and Wi-Fi (`wl*`) request an IPv4 address from DHCP. Wi-Fi still needs a network configured in `wpa_supplicant`.
+Set the same channel on both units. The air profile ships with regulatory region `BO` and channel `161` in `/etc/wifibroadcast.cfg`. Feed an encoded RTP stream to `127.0.0.1:5602`. WFB handles that stream and exchanges MAVLink with the local router on UDP port 14550.
 
 ## On the board
 
@@ -143,7 +154,7 @@ systemctl status mavlink-router fc-status-node fc-flight-controller
 | Endpoint | Address | Role |
 |---|---|---|
 | Serial | `/dev/ttyACM0` @ 921600 | Pixhawk / ArduPilot / PX4 |
-| UDP 14550 | `127.0.0.1` | WFB-NG, when that process is added |
+| UDP 14550 | `127.0.0.1` | WFB-NG air unit |
 | UDP 14551 | `127.0.0.1` | `fc_status_node` |
 | UDP 14552 | `127.0.0.1` | `fc_flight_controller` |
 | TCP 5760 | router default | GCS over TCP |
@@ -162,7 +173,7 @@ systemctl enable --now fc-mission-planner
 
 The mission planner waits for a `start` command. Example plans are in `/opt/fc/missions/examples/`.
 
-`fc_camera_ai` on this image is the guidance node. The Hailo-8 perception node is left out until OpenCV and HailoRT are added to the `fc-camera-ai` recipe. WFB-NG is not in the image; UDP port 14550 is already reserved for it.
+`fc_camera_ai` on this image is the guidance node. The Hailo-8 perception node is left out until OpenCV and HailoRT are added to the `fc-camera-ai` recipe.
 
 ## Layout
 

@@ -1,0 +1,11 @@
+[Unit]
+Description=Connect the onboard Wi-Fi to the management network
+BindsTo=sys-subsystem-net-devices-fcwifi0.device
+After=sys-subsystem-net-devices-fcwifi0.device
+
+[Service]
+ExecStart=/usr/sbin/wpa_supplicant -i fcwifi0 -c /etc/wpa-fc.conf
+Restart=on-failure
+
+[Install]
+WantedBy=sys-subsystem-net-devices-fcwifi0.device

@@ -1,0 +1,6 @@
+[Match]
+Driver=brcmfmac
+
+[Link]
+NamePolicy=
+Name=fcwifi0

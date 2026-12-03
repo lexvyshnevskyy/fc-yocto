@@ -1,5 +1,5 @@
 [Match]
-Name=wl*
+Name=fcwifi0
 
 [Network]
 DHCP=ipv4

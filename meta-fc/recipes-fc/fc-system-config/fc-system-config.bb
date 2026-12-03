@@ -13,6 +13,10 @@ SRC_URI = " \
     file://fc-visual-guidance.service \
     file://fc-mission-planner.service \
     file://20-wired.network \
+    file://10-fc-wifi.link \
+    file://fc-wifi.service \
+    file://wpa-fc.conf \
+    file://pi-sudoers \
     file://20-wifi.network \
     file://90-fc.preset \
 "
@@ -26,6 +30,7 @@ REQUIRED_DISTRO_FEATURES = "systemd"
 
 # Enabled on first boot. The other units are installed for systemctl enable.
 SYSTEMD_SERVICE:${PN} = " \
+    fc-wifi.service \
     mavlink-router.service \
     fc-status-node.service \
     fc-flight-controller.service \
@@ -39,7 +44,12 @@ do_install() {
     install -d ${D}${sysconfdir}/mavlink-router
     install -m 0644 ${WORKDIR}/main.conf ${D}${sysconfdir}/mavlink-router/main.conf
 
+    install -m 0600 ${WORKDIR}/wpa-fc.conf ${D}${sysconfdir}/wpa-fc.conf
+    install -d ${D}${sysconfdir}/sudoers.d
+    install -m 0440 ${WORKDIR}/pi-sudoers ${D}${sysconfdir}/sudoers.d/pi
+
     install -d ${D}${systemd_system_unitdir}
+    install -m 0644 ${WORKDIR}/fc-wifi.service ${D}${systemd_system_unitdir}/fc-wifi.service
     install -m 0644 ${WORKDIR}/mavlink-router.service ${D}${systemd_system_unitdir}/mavlink-router.service
     install -m 0644 ${WORKDIR}/fc-status-node.service ${D}${systemd_system_unitdir}/fc-status-node.service
     install -m 0644 ${WORKDIR}/fc-flight-controller.service ${D}${systemd_system_unitdir}/fc-flight-controller.service
@@ -48,6 +58,7 @@ do_install() {
     install -m 0644 ${WORKDIR}/fc-mission-planner.service ${D}${systemd_system_unitdir}/fc-mission-planner.service
 
     install -d ${D}${systemd_unitdir}/network
+    install -m 0644 ${WORKDIR}/10-fc-wifi.link ${D}${systemd_unitdir}/network/10-fc-wifi.link
     install -m 0644 ${WORKDIR}/20-wired.network ${D}${systemd_unitdir}/network/20-wired.network
     install -m 0644 ${WORKDIR}/20-wifi.network ${D}${systemd_unitdir}/network/20-wifi.network
 
@@ -70,4 +81,8 @@ RDEPENDS:${PN} = " \
     fc-camera-ai \
     fc-mission-planner \
     systemd \
+    wpa-supplicant \
+    sudo \
 "
+
+CONFFILES:${PN} += "${sysconfdir}/wpa-fc.conf"

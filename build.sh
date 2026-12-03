@@ -13,6 +13,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO=""
 KAS_FILE="${ROOT}/kas/fc-rpi5.yml"
 LOCAL_KAS="${ROOT}/.kas-local.yml"
+WFB_SOURCE="${FC_WFB_NG_SRC:-}"
 VENV="${ROOT}/.venv"
 
 WORK="${KAS_WORK_DIR:-${FC_YOCTO_WORK:-${HOME}/yocto/fc-rpi5}}"
@@ -81,9 +82,31 @@ check_submodules() {
   fi
 }
 
+snapshot_wfb_source() {
+  local archive
+  mkdir -p "${KAS_WORK_DIR}/local-sources"
+  archive="$(mktemp "${KAS_WORK_DIR}/local-sources/wfb-ng.XXXXXX")"
+  if ! (
+    cd "${WFB_SOURCE}"
+    tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf "${archive}" \
+      LICENSE.txt Makefile src/*.c src/*.cpp src/*.h src/*.hpp \
+      scripts/wfb-nics scripts/sysctl/98-wifibroadcast.conf \
+      wfb_ng/*.py wfb_ng/conf/__init__.py wfb_ng/conf/master.cfg
+  ); then
+    rm -f "${archive}"
+    die "Could not snapshot WFB-NG sources from ${WFB_SOURCE}"
+  fi
+  mv -f "${archive}" "${KAS_WORK_DIR}/local-sources/wfb-ng-source.tar"
+}
+
 write_local_kas() {
   # Absolute layer path, so KAS_WORK_DIR can live outside this repository.
-  cat > "${LOCAL_KAS}" <<EOF
+  local password_hash wfb_commit
+  password_hash="$(printf '%s\n' "${FC_PI_PASSWORD:-raspberry}" | openssl passwd -6 -salt fc-rpi5 -stdin)"
+  wfb_commit="$(git -C "${WFB_SOURCE}" rev-parse --verify HEAD 2>/dev/null || printf local-source)"
+  (
+    umask 077
+    cat > "${LOCAL_KAS}" <<EOF
 header:
   version: 14
 
@@ -92,7 +115,14 @@ repos:
     path: ${ROOT}/meta-fc
     layers:
       .:
+
+local_conf_header:
+  fc-local: |
+    FC_WFB_SOURCE_DIR = "${KAS_WORK_DIR}/local-sources"
+    FC_WFB_NG_COMMIT = "${wfb_commit}"
+    FC_PI_PASSWORD_HASH = "${password_hash//\$/\\\$}"
 EOF
+  )
 }
 
 ensure_kas() {
@@ -116,9 +146,16 @@ main() {
   find_flightcontroller_root
   log "FlightController root: ${REPO}"
   check_submodules
+  WFB_SOURCE="${WFB_SOURCE:-${REPO}/../wfb-ng}"
+  [[ -f "${WFB_SOURCE}/Makefile" && -f "${WFB_SOURCE}/wfb_ng/server.py" ]] ||
+    die "WFB-NG checkout not found at ${WFB_SOURCE}. Set FC_WFB_NG_SRC to its path."
+  WFB_SOURCE="$(cd "${WFB_SOURCE}" && pwd)"
+  need_cmd openssl openssl
+  mkdir -p "${KAS_WORK_DIR}"
+  export KAS_WORK_DIR="$(cd "${KAS_WORK_DIR}" && pwd)"
+  snapshot_wfb_source
   write_local_kas
   ensure_kas
-  mkdir -p "${KAS_WORK_DIR}"
 
   log "KAS_WORK_DIR=${KAS_WORK_DIR}"
   local kas_cmd=("${VENV}/bin/kas")

@@ -1,0 +1,15 @@
+[Unit]
+Description=WFB-NG air-unit link
+After=systemd-udevd.service
+ConditionPathExists=/etc/drone.key
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/default/wfb-air
+ExecStart=/bin/sh -ec 'radios=$${WFB_NICS:-$(/usr/bin/wfb-nics)}; for radio in $$radios; do test "$$radio" != fcwifi0; done; exec /usr/bin/wfb-server --profiles drone --wlans $$radios'
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target
