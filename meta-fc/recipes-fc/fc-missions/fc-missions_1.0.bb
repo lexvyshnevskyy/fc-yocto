@@ -15,7 +15,8 @@ do_compile[noexec] = "1"
 
 do_install() {
     install -d ${D}/opt/fc/missions
-    cp -a ${S}/. ${D}/opt/fc/missions/
+    # Keep the target ownership assigned by Yocto's fakeroot environment.
+    cp -a --no-preserve=ownership "${S}/." "${D}/opt/fc/missions/"
     rm -rf ${D}/opt/fc/missions/.git
 }
 
